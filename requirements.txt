@@ -1,0 +1,10 @@
+streamlit
+pandas
+numpy
+requests
+beautifulsoup4
+kiwipiepy
+wordcloud
+matplotlib
+plotly
+lxml
