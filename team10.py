@@ -22,7 +22,7 @@ from wordcloud import WordCloud
 import matplotlib.pyplot as plt
 from kiwipiepy import Kiwi
 
-# 페이지 기본 설정 (이모티콘 배제)
+# 페이지 기본 설정
 st.set_page_config(
     page_title="연도별 신조어·유행어 세대 갈등 및 사회 인식 분석",
     layout="wide",
@@ -58,7 +58,7 @@ SLANG_DB = {
     ],
     2003: [
         {"word": "얼짱", "meaning": "얼굴이 매우 잘생기거나 예쁜 사람을 일컫는 말", "background": "하두리 웹캠과 인터넷 얼짱 카페 열풍으로 2003년 최고 신조어로 선정", "category": "외모·트렌드"},
-        {"word": "몸짱", "meaning": "운동을 통해 탄탄하고 건강하게 가꾼 몸매를 가진 사람", "background": "아줌마 몸짱 열풍 등 자기관리와 피트니스 트렌드 급부상", "category": "외모·트렌드"},
+        {"word": "몸짱", "meaning": "운동을 통해 탄탄하고 건강하게 가꾼 몸매를 가진 사람", "background": "자기관리와 피트니스 트렌드 급부상", "category": "외모·트렌드"},
         {"word": "폐인", "meaning": "특정 드라마나 커뮤니티에 밤새 몰입하는 열성 마니아층", "background": "2003년 드라마 다모(다모 폐인)와 디시인사이드 폐인 문화 결집", "category": "팬덤·문화"},
     ],
     2004: [
@@ -173,7 +173,7 @@ SLANG_DB = {
     ],
     2026: [
         {"word": "바이브코딩", "meaning": "생성형 AI에게 자연어로 의도를 설명해 소프트웨어를 구현·협업하는 방식", "background": "AI 에이전트 보편화로 비전공자·대학생까지 확산된 개발·업무 패러다임 전환", "category": "IT·세대"},
-        {"word": "저속노화", "meaning": "식단·수면·혈당 관리로 신체 노화 속도를 늦추며 장기적 건강을 챙기는 삶", "background": "자극적 마라탕·도파민 소비에 대한 반작용으로 2030 세대까지 일상화된 건강 루틴", "category": "라이프스타일"},
+        {"word": "저속노화", "meaning": "식단·수면·혈당 관리로 신체 노화 속도를 늦추며 장기적 건강을 챙기는 삶", "background": "자극적 도파민 소비에 대한 반작용으로 2030 세대까지 일상화된 건강 루틴", "category": "라이프스타일"},
         {"word": "무해력", "meaning": "자극과 갈등이 없는 순수하고 귀여운 대상에서 정서적 위안을 얻는 힘", "background": "극단적 사회 갈등과 혐오 피로감 속에서 무해한 콘텐츠를 찾는 대중 심리", "category": "감정·반응"},
     ],
 }
@@ -251,26 +251,42 @@ def load_naver_keys():
     return cid or os.environ.get("NAVER_CLIENT_ID", ""), csec or os.environ.get("NAVER_CLIENT_SECRET", "")
 
 
-# 네이버 공식 검색 Open API 호출 (news, cafearticle, blog)
+# 네이버 검색 Open API 호출 (NAVER API HUB 게이트웨이 우선 시도 후 구버전 엔드포인트 폴백)
 def fetch_naver_openapi(cid, csec, endpoint, query, display=25):
     if not cid or not csec:
         return []
-    url = f"https://openapi.naver.com/v1/search/{endpoint}.json"
-    headers = {"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": csec}
-    items = []
-    try:
-        resp = requests.get(url, headers=headers, params={"query": query, "display": display, "sort": "sim"}, timeout=7)
-        if resp.status_code == 200:
-            for it in resp.json().get("items", []):
-                items.append({
-                    "title": clean_text(it.get("title", "")),
-                    "snippet": clean_text(it.get("description", "")),
-                    "pubDate": it.get("pubDate", "") or it.get("postdate", ""),
-                    "source": it.get("cafename") or it.get("bloggername") or "네이버 뉴스"
-                })
-    except Exception:
-        pass
-    return items
+    cid, csec = cid.strip(), csec.strip()
+    targets = [
+        (
+            f"https://naveropenapi.apigw.ntruss.com/v1/search/{endpoint}.json",
+            {"X-NCP-APIGW-API-KEY-ID": cid, "X-NCP-APIGW-API-KEY": csec},
+        ),
+        (
+            f"https://openapi.naver.com/v1/search/{endpoint}.json",
+            {"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": csec},
+        ),
+    ]
+    for url, headers in targets:
+        try:
+            resp = requests.get(
+                url,
+                headers=headers,
+                params={"query": query, "display": display, "sort": "sim"},
+                timeout=7,
+            )
+            if resp.status_code == 200:
+                items = []
+                for it in resp.json().get("items", []):
+                    items.append({
+                        "title": clean_text(it.get("title", "")),
+                        "snippet": clean_text(it.get("description", "")),
+                        "pubDate": it.get("pubDate", "") or it.get("postdate", ""),
+                        "source": it.get("cafename") or it.get("bloggername") or "네이버 뉴스",
+                    })
+                return items
+        except Exception:
+            continue
+    return []
 
 
 # 구글 뉴스 RSS 수집 (연도 기간 필터 적용, 뉴스 보조 수집원)
@@ -345,7 +361,7 @@ def collect_articles_and_community(keyword, year, cid="", csec=""):
     return dedup_news, dedup_comm
 
 
-# 네이버 데이터랩 Open API 실측 조회 및 2016년 이전 구간 실제 수집 문서 월별 빈도 집계
+# 네이버 데이터랩 실측 조회(API HUB 우선 시도 후 구버전 폴백) 및 2016년 이전 문서 월별 빈도 집계
 @st.cache_data(ttl=1800, show_spinner=False)
 def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
     today = datetime.now()
@@ -354,38 +370,61 @@ def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
 
     # 1. 네이버 데이터랩 Open API 실측 (2016년 이후 공식 지원)
     if cid and csec and year >= 2016:
-        url = "https://openapi.naver.com/v1/datalab/search"
-        headers = {"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": csec, "Content-Type": "application/json"}
+        cid, csec = cid.strip(), csec.strip()
         start_date = f"{year}-01-01"
         end_date = today.strftime("%Y-%m-%d") if year >= today.year else f"{year}-12-31"
         age_groups = {"청년층(10~20대)": ["2", "3", "4"], "중장년층(40~50대)": ["7", "8", "9", "10"]}
-        results = {}
+        targets = [
+            (
+                "https://naveropenapi.apigw.ntruss.com/v1/datalab/search",
+                {
+                    "X-NCP-APIGW-API-KEY-ID": cid,
+                    "X-NCP-APIGW-API-KEY": csec,
+                    "Content-Type": "application/json",
+                },
+            ),
+            (
+                "https://openapi.naver.com/v1/datalab/search",
+                {
+                    "X-Naver-Client-Id": cid,
+                    "X-Naver-Client-Secret": csec,
+                    "Content-Type": "application/json",
+                },
+            ),
+        ]
 
-        for label, ages in age_groups.items():
-            body = {
-                "startDate": start_date,
-                "endDate": end_date,
-                "timeUnit": "month",
-                "keywordGroups": [{"groupName": keyword, "keywords": [keyword]}],
-                "ages": ages
-            }
-            try:
-                res = requests.post(url, headers=headers, data=json.dumps(body), timeout=7)
-                if res.status_code == 200:
-                    pts = res.json().get("results", [{}])[0].get("data", [])
-                    results[label] = {p["period"][:7]: round(float(p["ratio"]), 1) for p in pts}
-            except Exception:
-                pass
+        for url, headers in targets:
+            results = {}
+            ok = True
+            for label, ages in age_groups.items():
+                body = {
+                    "startDate": start_date,
+                    "endDate": end_date,
+                    "timeUnit": "month",
+                    "keywordGroups": [{"groupName": keyword, "keywords": [keyword]}],
+                    "ages": ages,
+                }
+                try:
+                    res = requests.post(url, headers=headers, data=json.dumps(body), timeout=7)
+                    if res.status_code == 200:
+                        pts = res.json().get("results", [{}])[0].get("data", [])
+                        results[label] = {p["period"][:7]: round(float(p["ratio"]), 1) for p in pts}
+                    else:
+                        ok = False
+                        break
+                except Exception:
+                    ok = False
+                    break
 
-        if len(results) == 2 and (results["청년층(10~20대)"] or results["중장년층(40~50대)"]):
-            return pd.DataFrame({
-                "월": months,
-                "청년층(10~20대)": [results["청년층(10~20대)"].get(m, 0.0) for m in months],
-                "중장년층(40~50대)": [results["중장년층(40~50대)"].get(m, 0.0) for m in months],
-                "데이터출처": f"네이버 데이터랩 Open API 실측 ({start_date} ~ {end_date})"
-            })
+            if ok and len(results) == 2 and (results["청년층(10~20대)"] or results["중장년층(40~50대)"]):
+                return pd.DataFrame({
+                    "월": months,
+                    "청년층(10~20대)": [results["청년층(10~20대)"].get(m, 0.0) for m in months],
+                    "중장년층(40~50대)": [results["중장년층(40~50대)"].get(m, 0.0) for m in months],
+                    "데이터출처": f"네이버 데이터랩 Open API 실측 ({start_date} ~ {end_date})",
+                })
 
-    # 2. 2016년 이전 연도 또는 API 키 미입력 시: 가짜 추정 곡선 없이 실제 수집 문서의 월별 발행량 집계
+    # 2. 2016년 이전 연도 또는 API 키 미입력 시: 실제 수집 문서의 월별 발행량 집계
     youth_terms = {"10대", "20대", "청년", "대학생", "취준", "알바", "MZ", "젠지", "인스타", "유튜브", "밈"}
     older_terms = {"40대", "50대", "중장년", "중년", "기성세대", "직장", "부모", "가정", "은퇴"}
     y_cnt, o_cnt = Counter(), Counter()
@@ -418,7 +457,7 @@ def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
         "월": months,
         "청년층(10~20대)": [round(y_cnt[idx] / peak * 100, 1) for idx in range(1, max_month + 1)],
         "중장년층(40~50대)": [round(o_cnt[idx] / peak * 100, 1) for idx in range(1, max_month + 1)],
-        "데이터출처": src_msg
+        "데이터출처": src_msg,
     })
 
 
