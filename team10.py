@@ -251,29 +251,26 @@ def load_naver_keys():
     return cid or os.environ.get("NAVER_CLIENT_ID", ""), csec or os.environ.get("NAVER_CLIENT_SECRET", "")
 
 
-# 네이버 검색 Open API 호출 (NAVER API HUB 공식 도메인 우선 시도 후 구버전 폴백)
+# 네이버 검색 Open API 호출 (NAVER API HUB 공식 경로 /search/v1/{endpoint} 우선 시도 후 구버전 폴백)
 def fetch_naver_openapi(cid, csec, endpoint, query, display=25):
     if not cid or not csec:
         return []
     cid, csec = cid.strip(), csec.strip()
     targets = [
         (
-            f"https://naverapihub.apigw.ntruss.com/v1/search/{endpoint}.json",
+            f"https://naverapihub.apigw.ntruss.com/search/v1/{endpoint}",
             {"X-NCP-APIGW-API-KEY-ID": cid, "X-NCP-APIGW-API-KEY": csec},
+            {"query": query, "display": display, "sort": "sim", "format": "json"},
         ),
         (
             f"https://openapi.naver.com/v1/search/{endpoint}.json",
             {"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": csec},
+            {"query": query, "display": display, "sort": "sim"},
         ),
     ]
-    for url, headers in targets:
+    for url, headers, params in targets:
         try:
-            resp = requests.get(
-                url,
-                headers=headers,
-                params={"query": query, "display": display, "sort": "sim"},
-                timeout=7,
-            )
+            resp = requests.get(url, headers=headers, params=params, timeout=7)
             if resp.status_code == 200:
                 items = []
                 for it in resp.json().get("items", []):
@@ -361,7 +358,7 @@ def collect_articles_and_community(keyword, year, cid="", csec=""):
     return dedup_news, dedup_comm
 
 
-# 네이버 데이터랩 실측 조회(NAVER API HUB 공식 도메인 우선 시도 후 구버전 폴백) 및 2016년 이전 문서 빈도 집계
+# 네이버 데이터랩 실측 조회(NAVER API HUB 공식 경로 /search-trend/v1/search 우선 시도) 및 2016년 이전 문서 빈도 집계
 @st.cache_data(ttl=1800, show_spinner=False)
 def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
     today = datetime.now()
@@ -376,7 +373,7 @@ def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
         age_groups = {"청년층(10~20대)": ["2", "3", "4"], "중장년층(40~50대)": ["7", "8", "9", "10"]}
         targets = [
             (
-                "https://naverapihub.apigw.ntruss.com/v1/datalab/search",
+                "https://naverapihub.apigw.ntruss.com/search-trend/v1/search",
                 {
                     "X-NCP-APIGW-API-KEY-ID": cid,
                     "X-NCP-APIGW-API-KEY": csec,
