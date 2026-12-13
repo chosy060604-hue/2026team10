@@ -172,8 +172,8 @@ SLANG_DB = {
         {"word": "아보하", "meaning": "아주 보통의 하루, 과시적 행복보다 무탈하고 평온한 일상을 지향하는 태도", "background": "2025년 SNS 행복 과시 피로감에서 벗어나 평범한 일상을 지키려는 가치관", "category": "라이프스타일"},
     ],
     2026: [
-        {"word": "바이브코딩", "meaning": "생성형 AI에게 자연어로 의도를 설명해 소프트웨어를 구현·협업하는 방식", "background": "AI 에이전트 보편화로 비전공자·대학생까지 확산된 개발·업무 패러다임 전환", "category": "IT·세대"},
-        {"word": "저속노화", "meaning": "식단·수면·혈당 관리로 신체 노화 속도를 늦추며 장기적 건강을 챙기는 삶", "background": "자극적 도파민 소비에 대한 반작용으로 2030 세대까지 일상화된 건강 루틴", "category": "라이프스타일"},
+        {"word": "도파민디톡스", "meaning": "숏폼·SNS 등 즉각적 디지털 자극을 의도적으로 줄이고 집중력을 회복하려는 실천", "background": "알고리즘 중독과 과잉 자극 피로감에 대응해 전 세대로 확산된 디지털 절제 생활 문화", "category": "라이프스타일"},
+        {"word": "저속노화", "meaning": "식단·수면·혈당 관리로 신체 노화 속도를 늦추며 장기적 건강을 챙기는 삶", "background": "자극적 식습관과 스트레스에 대한 반작용으로 2030 세대까지 일상화된 건강 루틴", "category": "라이프스타일"},
         {"word": "무해력", "meaning": "자극과 갈등이 없는 순수하고 귀여운 대상에서 정서적 위안을 얻는 힘", "background": "극단적 사회 갈등과 혐오 피로감 속에서 무해한 콘텐츠를 찾는 대중 심리", "category": "감정·반응"},
     ],
 }
@@ -251,14 +251,14 @@ def load_naver_keys():
     return cid or os.environ.get("NAVER_CLIENT_ID", ""), csec or os.environ.get("NAVER_CLIENT_SECRET", "")
 
 
-# 네이버 검색 Open API 호출 (NAVER API HUB 게이트웨이 우선 시도 후 구버전 엔드포인트 폴백)
+# 네이버 검색 Open API 호출 (NAVER API HUB 공식 도메인 우선 시도 후 구버전 폴백)
 def fetch_naver_openapi(cid, csec, endpoint, query, display=25):
     if not cid or not csec:
         return []
     cid, csec = cid.strip(), csec.strip()
     targets = [
         (
-            f"https://naveropenapi.apigw.ntruss.com/v1/search/{endpoint}.json",
+            f"https://naverapihub.apigw.ntruss.com/v1/search/{endpoint}.json",
             {"X-NCP-APIGW-API-KEY-ID": cid, "X-NCP-APIGW-API-KEY": csec},
         ),
         (
@@ -284,10 +284,7 @@ def fetch_naver_openapi(cid, csec, endpoint, query, display=25):
                         "source": it.get("cafename") or it.get("bloggername") or "네이버 뉴스",
                     })
                 return items
-            else:
-                st.error(f"호출 실패 ({url}) | 코드: {resp.status_code} | 내용: {resp.text[:150]}")
-        except Exception as e:
-            st.error(f"연결 오류 ({url}): {e}")
+        except Exception:
             continue
     return []
 
@@ -364,7 +361,7 @@ def collect_articles_and_community(keyword, year, cid="", csec=""):
     return dedup_news, dedup_comm
 
 
-# 네이버 데이터랩 실측 조회(API HUB 우선 시도 후 구버전 폴백) 및 2016년 이전 문서 월별 빈도 집계
+# 네이버 데이터랩 실측 조회(NAVER API HUB 공식 도메인 우선 시도 후 구버전 폴백) 및 2016년 이전 문서 빈도 집계
 @st.cache_data(ttl=1800, show_spinner=False)
 def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
     today = datetime.now()
@@ -379,7 +376,7 @@ def fetch_trend_data(keyword, year, articles, comments, cid="", csec=""):
         age_groups = {"청년층(10~20대)": ["2", "3", "4"], "중장년층(40~50대)": ["7", "8", "9", "10"]}
         targets = [
             (
-                "https://naveropenapi.apigw.ntruss.com/v1/datalab/search",
+                "https://naverapihub.apigw.ntruss.com/v1/datalab/search",
                 {
                     "X-NCP-APIGW-API-KEY-ID": cid,
                     "X-NCP-APIGW-API-KEY": csec,
