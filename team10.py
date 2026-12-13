@@ -578,6 +578,26 @@ if "params" not in st.session_state:
 y1, y2, k1, k2, active_gens, cid, csec = st.session_state["params"]
 has_naver_key = bool(cid and csec)
 
+with st.spinner(f"{y1}년('{k1}') vs {y2}년('{k2}') 데이터 수집 및 형태소 분석 중..."):
+    art_1, comm_1 = collect_articles_and_community(k1, y1, cid, csec)
+    art_2, comm_2 = collect_articles_and_community(k2, y2, cid, csec)
+
+    df_t1 = fetch_trend_data(k1, y1, art_1, comm_1, cid, csec)
+    df_t2 = fetch_trend_data(k2, y2, art_2, comm_2, cid, csec)
+
+    nouns_1, sent_1 = analyze_morphemes_and_sentiment(art_1, comm_1)
+    nouns_2, sent_2 = analyze_morphemes_and_sentiment(art_2, comm_2)
+
+# 상단 핵심 지표 요약
+gap_1 = round(df_t1["청년층(10~20대)"].mean() - df_t1["중장년층(40~50대)"].mean(), 1)
+gap_2 = round(df_t2["청년층(10~20대)"].mean() - df_t2["중장년층(40~50대)"].mean(), 1)
+
+k_col1, k_col2, k_col3, k_col4 = st.columns(4)
+k_col1.metric(f"기준 연도 1 ({y1}년)", k1, f"부정·갈등 {sent_1['부정(갈등·불안)']}%")
+k_col2.metric(f"비교 연도 2 ({y2}년)", k2, f"부정·갈등 {sent_2['부정(갈등·불안)']}%")
+k_col3.metric(f"{y1}년 청년-중장년 격차", f"{gap_1:+.1f} pt", f"수집 문서 {len(art_1) + len(comm_1)}건")
+k_col4.metric(f"{y2}년 청년-중장년 격차", f"{gap_2:+.1f} pt", f"수집 문서 {len(art_2) + len(comm_2)}건")
+
 # -------------------- 메인 3개 탭 영역 --------------------
 tab1, tab2, tab3 = st.tabs([
     "탭 1. 연도별 신조어 & 여론 원문",
