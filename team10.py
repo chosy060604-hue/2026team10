@@ -284,7 +284,10 @@ def fetch_naver_openapi(cid, csec, endpoint, query, display=25):
                         "source": it.get("cafename") or it.get("bloggername") or "네이버 뉴스",
                     })
                 return items
-        except Exception:
+            else:
+                st.error(f"호출 실패 ({url}) | 코드: {resp.status_code} | 내용: {resp.text[:150]}")
+        except Exception as e:
+            st.error(f"연결 오류 ({url}): {e}")
             continue
     return []
 
